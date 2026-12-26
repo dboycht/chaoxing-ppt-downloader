@@ -1,5 +1,7 @@
 # 学习通课件下载 · macOS 轻量版
 
+<img src="assets/icon.png" alt="学习通课件下载图标" width="112" height="112">
+
 用本机的 Microsoft Edge 登录学习通，自动识别当前课程标签页中已加载的 PPT 课件，一键保存为 PDF。请只下载你有权保存的课件。
 
 ## 启动
