@@ -4,11 +4,11 @@
   "license": "MIT",
   "main": "main.cjs",
   "packageManager": "pnpm@12.21.0",
-  "scripts": {
-    "start": "electron .",
-    "test": "node --test"
+  "engines": {
+    "node": ">=22"
   },
-  "devDependencies": {
-    "electron": "45.8.2"
+  "scripts": {
+    "start": "node main.cjs",
+    "test": "node --test"
   }
 }

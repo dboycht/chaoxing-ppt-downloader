@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>学习通课件下载</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/panel.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>学习通课件下载</h1>
+      <button id="quit" class="secondary" type="button">退出</button>
+    </header>
+    <form id="download-form">
+      <div class="field">
+        <label for="page">课程标签页</label>
+        <select id="page">
+          <option value="">跟随当前页</option>
+        </select>
+      </div>
+      <section class="courseware" aria-labelledby="items-heading">
+        <div class="courseware-header">
+          <h2 id="items-heading">已识别课件</h2>
+          <span id="count" aria-live="polite">0 份</span>
+        </div>
+        <p id="empty-state">在 Edge 登录学习通并打开课程章节。</p>
+        <ul id="item-list" hidden></ul>
+      </section>
+      <p class="hint">若课件随滚动加载，请在课程页滚动经过课件位置。</p>
+      <div class="field destination">
+        <label for="directory">保存目录</label>
+        <input id="directory" type="text" required autocomplete="off" spellcheck="false" placeholder="输入保存目录路径">
+      </div>
+      <button id="download" class="primary" type="submit" disabled>一键下载 PDF</button>
+    </form>
+    <div class="feedback">
+      <progress id="progress" aria-label="批量下载进度" value="0" max="1" hidden></progress>
+      <p id="status" role="status">正在连接下载工具…</p>
+      <ul id="download-errors" hidden></ul>
+    </div>
+  </main>
+</body>
+</html>
