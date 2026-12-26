@@ -30,13 +30,11 @@ async function findBrowser() {
       { name: 'Chrome', executable: path.join(localAppData, 'Google\\Chrome\\Application\\chrome.exe') },
     ];
     for (const entry of candidates) {
-      if (entry.executable.includes('\\Microsoft\\Edge\\') || localAppData) {
-        try {
-          await access(entry.executable, constants.X_OK);
-          return entry;
-        } catch {
-          // Try next candidate.
-        }
+      try {
+        await access(entry.executable, constants.X_OK);
+        return entry;
+      } catch {
+        // Try next candidate.
       }
     }
     throw new Error('未找到系统已安装的 Microsoft Edge（或备用 Google Chrome）');
@@ -62,10 +60,20 @@ function commonFlags(extraArgs, profile) {
   ];
 }
 
-function killTree(child) {
+function isPidAlive(pid) {
+  if (!pid) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function killTreePid(pid) {
   return new Promise(resolve => {
-    if (!child?.pid) return resolve();
-    const killer = spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    if (!pid) return resolve();
+    const killer = spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
     killer.once('exit', () => resolve());
     killer.once('error', () => resolve());
   });
@@ -75,17 +83,18 @@ function waitForExit(exited, ms = 1_000) {
   return Promise.race([exited.then(() => true), delay(ms, false, { ref: false })]);
 }
 
-async function terminateChild(child, exited) {
-  if (!child?.pid || await waitForExit(exited, 500)) return;
+async function terminateProcess(child, browserPid) {
   if (process.platform === 'win32') {
-    await killTree(child);
-    await waitForExit(exited, 5_000);
-  } else {
-    try { child.kill('SIGTERM'); } catch {}
-    if (!await waitForExit(exited, 1_500)) {
-      try { child.kill('SIGKILL'); } catch {}
-      await waitForExit(exited, 1_500);
-    }
+    if (isPidAlive(browserPid)) await killTreePid(browserPid);
+    for (let i = 0; i < 20 && isPidAlive(browserPid); i += 1) await delay(200);
+    if (isPidAlive(browserPid)) await killTreePid(browserPid);
+    return;
+  }
+  const exited = new Promise(resolve => child.once('exit', resolve));
+  try { child.kill('SIGTERM'); } catch {}
+  if (!await waitForExit(exited, 1_500)) {
+    try { child.kill('SIGKILL'); } catch {}
+    await waitForExit(exited, 1_500);
   }
 }
 
@@ -116,19 +125,21 @@ async function launchPipe(executable, profile, extraArgs) {
   child.on('error', () => {});
   const cdp = new CdpConnection(child.stdio[4], child.stdio[3]);
   try {
-    await Promise.race([
-      new Promise((resolve, reject) => {
-        child.once('spawn', resolve);
-        child.once('error', reject);
-      }),
-      delay(2_000, null).then(() => { throw new Error('browser spawn timeout'); }),
-    ]);
-    const version = await cdp.send('Browser.getVersion', {}, undefined, 5_000);
-    return { child, exited, cdp, version, mode: 'pipe' };
+    await cdp.send('Browser.getVersion', {}, undefined, 5_000);
+    return { child, exited, cdp, version: null, mode: 'pipe', browserPid: child.pid, closeProcess: () => closePipeProcess(child, exited) };
   } catch (error) {
     cdp.close();
-    await terminateChild(child, exited);
+    await closePipeProcess(child, exited);
     throw error;
+  }
+}
+
+async function closePipeProcess(child, exited) {
+  if (!child?.pid || await waitForExit(exited, 300)) return;
+  try { child.kill('SIGTERM'); } catch {}
+  if (!await waitForExit(exited, 1_000)) {
+    try { child.kill('SIGKILL'); } catch {}
+    await waitForExit(exited, 1_000);
   }
 }
 
@@ -139,26 +150,26 @@ async function launchWebSocket(executable, profile, extraArgs) {
     '--remote-debugging-address=127.0.0.1',
     'about:blank',
   ], { stdio: 'ignore', windowsHide: false, env: cleanBrowserEnv() });
-  const exited = new Promise(resolve => child.once('exit', resolve));
   child.on('error', () => {});
   let cdp;
   try {
     const activePortFile = path.join(profile, 'DevToolsActivePort');
-    let port;
     const deadline = Date.now() + 15_000;
+    let port;
+    let info;
     while (Date.now() < deadline) {
-      if (child.exitCode !== null) throw new Error('浏览器启动后立即退出');
       try {
         const line = (await readFile(activePortFile, 'utf8')).split(/\r?\n/)[0].trim();
-        if (/^\d+$/.test(line)) { port = line; break; }
+        if (/^\d+$/.test(line)) {
+          const response = await fetch('http://127.0.0.1:' + line + '/json/version', { signal: AbortSignal.timeout(2_000) });
+          if (response.ok) { port = line; info = await response.json(); break; }
+        }
       } catch {
-        // DevToolsActivePort is written slightly after browser start.
+        // Browser process is still initializing (launcher PID may exit before browser PID starts).
       }
-      await delay(150);
+      await delay(200);
     }
-    if (!port) throw new Error('无法读取浏览器 DevToolsActivePort');
-    const response = await fetch('http://127.0.0.1:' + port + '/json/version', { signal: AbortSignal.timeout(5_000) });
-    const info = await response.json();
+    if (!info) throw new Error('无法连接本机浏览器调试端口');
     const wsUrl = new URL(info.webSocketDebuggerUrl || '');
     if (wsUrl.protocol !== 'ws:' || !['127.0.0.1', 'localhost'].includes(wsUrl.hostname)) {
       throw new Error('CDP WebSocket 地址非本机回环');
@@ -166,10 +177,42 @@ async function launchWebSocket(executable, profile, extraArgs) {
     cdp = new WebSocketCdpConnection(wsUrl.href);
     await cdp.ready(8_000);
     const version = await cdp.send('Browser.getVersion', {}, undefined, 8_000);
-    return { child, exited, cdp, version, mode: 'websocket' };
+    let browserPid = child.pid;
+    try {
+      const procInfo = await cdp.send('SystemInfo.getProcessInfo', {}, undefined, 5_000);
+      const mainProc = (procInfo.processInfo || []).find(p => p.type === 'browser');
+      if (mainProc?.id) browserPid = mainProc.id;
+    } catch {
+      // Fall back to spawned PID if SystemInfo domain is unavailable.
+    }
+
+    // Resolve when browser process is really gone or CDP disconnects (not when the launcher exits).
+    let timer;
+    const exited = new Promise(resolve => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (timer) clearInterval(timer);
+        resolve();
+      };
+      timer = setInterval(() => { if (!isPidAlive(browserPid)) finish(); }, 800);
+      timer.unref?.();
+      cdp.once('close', () => finish());
+    });
+
+    return {
+      child,
+      exited,
+      cdp,
+      version,
+      mode: 'websocket',
+      browserPid,
+      closeProcess: () => terminateProcess(child, browserPid),
+    };
   } catch (error) {
     cdp?.close();
-    await terminateChild(child, exited);
+    await terminateProcess(child, child.pid);
     throw error;
   }
 }
@@ -181,33 +224,37 @@ async function launchBrowser({ profileBase, extraArgs = [] }) {
   let profile = await mkdtemp(path.join(base, 'edge-'));
   let session;
   try {
-    try {
-      session = await launchPipe(browserInfo.executable, profile, extraArgs);
-    } catch {
-      // Windows Edge builds sometimes reject --remote-debugging-pipe; fall back to loopback WebSocket.
-      await removeProfile(profile);
-      profile = await mkdtemp(path.join(base, 'edge-'));
+    if (process.platform === 'win32') {
+      // Windows Edge builds launch and debug reliably over loopback WebSocket.
       session = await launchWebSocket(browserInfo.executable, profile, extraArgs);
+    } else {
+      try {
+        session = await launchPipe(browserInfo.executable, profile, extraArgs);
+      } catch {
+        await removeProfile(profile);
+        profile = await mkdtemp(path.join(base, 'edge-'));
+        session = await launchWebSocket(browserInfo.executable, profile, extraArgs);
+      }
     }
   } catch (error) {
     await removeProfile(profile);
     throw error;
   }
 
-  const { child, exited, cdp, version, mode } = session;
+  const { child, exited, cdp, version, mode, browserPid, closeProcess } = session;
   let closing;
   function close() {
     closing ??= (async () => {
       await cdp.send('Browser.close', {}, undefined, 3_000).catch(() => {});
       cdp.close();
-      await terminateChild(child, exited);
+      await closeProcess();
       await delay(300);
       await removeProfile(profile);
     })();
     return closing;
   }
 
-  return { cdp, version, exited, close, profile, mode, browserName: browserInfo.name };
+  return { cdp, version, exited, close, profile, mode, browserPid, browserName: browserInfo.name };
 }
 
 module.exports = { launchBrowser, findBrowser };
