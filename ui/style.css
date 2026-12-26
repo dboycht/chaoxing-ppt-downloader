@@ -70,6 +70,19 @@ button:disabled { cursor: default; }
 .secondary:hover:not(:disabled) { background: #eaf0eb; }
 .secondary:disabled { color: #65776f; }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.directory-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
 .courseware {
   margin-top: 16px;
   background: white;
@@ -143,6 +156,33 @@ progress {
   color: #a12a24;
   overflow-wrap: anywhere;
 }
+
+.recent {
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid #d8e3dc;
+  margin-top: 16px;
+  padding-top: 12px;
+}
+
+#recent-name { overflow-wrap: anywhere; }
+
+dialog {
+  width: min(calc(100% - 32px), 410px);
+  padding: 20px;
+  border: 1px solid #cbd5d0;
+  border-radius: 14px;
+  color: inherit;
+  background: #f5f7f5;
+  box-shadow: 0 18px 65px #122b2333;
+}
+
+dialog::backdrop { background: #162e2a55; }
+.about-heading { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.about-heading h2 { font-size: 17px; }
+#about-version { color: #50685f; }
+.about-links { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0; }
+.about-links a { color: #16634d; text-underline-offset: 3px; }
 
 @media (max-width: 360px) {
   main { padding: 16px; }

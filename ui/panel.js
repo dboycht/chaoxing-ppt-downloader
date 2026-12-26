@@ -12,6 +12,11 @@ const empty = document.querySelector('#empty-state');
 const progress = document.querySelector('#progress');
 const status = document.querySelector('#status');
 const errors = document.querySelector('#download-errors');
+const actions = document.querySelectorAll('[data-action]');
+const recent = document.querySelector('#recent');
+const recentName = document.querySelector('#recent-name');
+const about = document.querySelector('#about-dialog');
+const aboutVersion = document.querySelector('#about-version');
 
 let latest;
 let selectedPageId = '';
@@ -23,10 +28,12 @@ let closing = false;
 let revision = 0;
 let connectionError = '';
 let actionError = '';
+let actionMessage = '';
 
 async function api(route, body) {
   const headers = { 'X-Courseware-Key': key };
-  const options = { headers, cache: 'no-store', signal: AbortSignal.timeout(5_000) };
+  const options = { headers, cache: 'no-store' };
+  if (body?.action !== 'choose-directory') options.signal = AbortSignal.timeout(7_000);
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
     options.method = 'POST';
@@ -90,16 +97,30 @@ function render() {
   const disabled = Boolean(busy || closing || connectionError || !latest);
   download.disabled = Boolean(disabled || !current?.items.length || !directory.value.trim());
   quit.disabled = disabled;
+  directory.disabled = pending || closing;
+  const available = {
+    'focus-page': current,
+    'reload-page': current,
+    'choose-directory': true,
+    'open-directory': directory.value.trim(),
+    'copy-directory': directory.value.trim(),
+    'open-latest': latest?.lastSaved,
+    'reveal-latest': latest?.lastSaved,
+  };
+  for (const button of actions) button.disabled = disabled || !available[button.dataset.action];
+  recent.hidden = !latest?.lastSaved;
+  setText(recentName, latest?.lastSaved?.name ?? '');
+  setText(aboutVersion, latest?.version ? 'macOS 轻量版 ' + latest.version : 'macOS 轻量版');
   progress.hidden = !batch?.busy;
   if (batch?.busy) {
     progress.max = Math.max(batch.total, 1);
     progress.value = batch.completed;
   }
   const message = closing ? '正在退出…'
-    : connectionError || actionError || (pending ? '正在准备下载…'
+    : connectionError || actionError || (pending ? '正在处理…'
       : batch?.busy ? `已处理 ${batch.completed} / ${batch.total} 份`
-        : batch ? `已保存 ${batch.saved} 份，失败 ${batch.failed} 份。`
-          : latest ? '' : '正在连接下载工具…');
+        : actionMessage || (batch ? `已保存 ${batch.saved} 份，失败 ${batch.failed} 份。`
+          : latest ? '' : '正在连接下载工具…'));
   setText(status, message);
   status.toggleAttribute('data-error', Boolean(connectionError || actionError));
 
@@ -139,13 +160,63 @@ async function poll() {
 page.addEventListener('change', () => {
   selectedPageId = page.value;
   actionError = '';
+  actionMessage = '';
   render();
 });
 
 directory.addEventListener('input', () => {
   actionError = '';
+  actionMessage = '';
   render();
 });
+
+const actionMessages = {
+  'focus-page': '已切回课程页。',
+  'reload-page': '已请求刷新课程页，正在重新识别课件。',
+  'choose-directory': '已更新保存目录。',
+  'open-directory': '已在 Finder 中打开保存目录。',
+  'copy-directory': '已复制保存路径。',
+  'open-latest': '已打开最近下载的 PDF。',
+  'reveal-latest': '已在 Finder 中显示最近下载的 PDF。',
+};
+
+for (const button of actions) {
+  button.addEventListener('click', async () => {
+    if (button.disabled) return;
+    const { action } = button.dataset;
+    const input = {
+      action,
+      directory: directory.value.trim(),
+      pageId: selectedPageId || latest.activePageId,
+    };
+    pending = true;
+    revision += 1;
+    actionError = '';
+    actionMessage = '';
+    render();
+    try {
+      if (action === 'copy-directory') {
+        await navigator.clipboard.writeText(input.directory);
+      } else {
+        const result = await api('/api/action', input);
+        if (action === 'choose-directory') {
+          if (!result.directory) return;
+          directory.value = result.directory;
+        }
+      }
+      actionMessage = actionMessages[action];
+    } catch (error) {
+      actionError = action === 'copy-directory' ? '无法访问剪贴板，请手动复制路径。' : error.message;
+    } finally {
+      pending = false;
+      revision += 1;
+      render();
+    }
+  });
+}
+
+document.querySelector('#about').addEventListener('click', () => about.showModal());
+document.querySelector('#about-close').addEventListener('click', () => about.close());
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
@@ -153,6 +224,7 @@ form.addEventListener('submit', async event => {
   pending = true;
   revision += 1;
   actionError = '';
+  actionMessage = '';
   render();
   try {
     const result = await api('/api/download', {

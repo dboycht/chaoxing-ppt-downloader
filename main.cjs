@@ -8,14 +8,17 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { launchBrowser } = require('./browser/launch.cjs');
 const { attachCapture } = require('./browser/capture.cjs');
 const { saveCourseware } = require('./browser/download.cjs');
+const { version } = require('./package.json');
+const desktopActions = require('./macos/desktop.cjs');
 
 const loginUrl = 'https://passport2.chaoxing.com/login';
 const defaultDirectory = path.join(os.homedir(), 'Downloads', '学习通课件');
 const defaultProfileBase = path.join(__dirname, '.tmp', 'profiles');
 const files = {
-  '/': ['index.html', 'text/html'],
-  '/panel.js': ['panel.js', 'text/javascript'],
-  '/style.css': ['style.css', 'text/css'],
+  '/': ['ui/index.html', 'text/html; charset=utf-8'],
+  '/panel.js': ['ui/panel.js', 'text/javascript; charset=utf-8'],
+  '/style.css': ['ui/style.css', 'text/css; charset=utf-8'],
+  '/icon.png': ['assets/panel-icon.png', 'image/png'],
 };
 
 function send(res, status, data) {
@@ -36,9 +39,10 @@ async function readInput(req) {
 function destination(input, fallback) {
   if (typeof input !== 'string' || !input.trim()) return fallback;
   const value = input.trim();
+  if (value.includes('\0')) return null;
   if (value === '~') return os.homedir();
   if (value.startsWith('~/')) return path.resolve(os.homedir(), value.slice(2));
-  if (value.includes('\0') || !path.isAbsolute(value)) return null;
+  if (!path.isAbsolute(value)) return null;
   return path.normalize(value);
 }
 
@@ -48,10 +52,11 @@ async function startApplication({
   profileBase = defaultProfileBase,
   browserArgs,
   fetchRequest,
+  desktop = desktopActions,
 } = {}) {
   const assets = new Map();
   await Promise.all(Object.entries(files).map(async ([route, [name, type]]) => {
-    assets.set(route, { body: await readFile(path.join(__dirname, 'ui', name)), type });
+    assets.set(route, { body: await readFile(path.join(__dirname, name)), type });
   }));
 
   const key = randomUUID();
@@ -64,6 +69,8 @@ async function startApplication({
   let closing;
   let activeTransfer;
   let batch = null;
+  let lastSaved = null;
+  let choosingDirectory = false;
 
   async function download(page, directory, result) {
     try {
@@ -72,7 +79,7 @@ async function startApplication({
       for (const item of items) {
         if (cancel.signal.aborted) break;
         try {
-          await saveCourseware({
+          const name = await saveCourseware({
             cdp: browser.cdp,
             session: page.sessionId,
             item,
@@ -81,6 +88,7 @@ async function startApplication({
             fetchRequest,
             signal: cancel.signal,
           });
+          lastSaved = { name, directory };
           result.saved += 1;
         } catch (error) {
           result.errors.push(item.name + '：' + error.message);
@@ -97,19 +105,68 @@ async function startApplication({
     }
   }
 
+  async function handleAction(input, res) {
+    const signal = cancel.signal;
+    try {
+      switch (input?.action) {
+        case 'choose-directory':
+        case 'open-directory': {
+          const directory = destination(input.directory, saveDirectory);
+          if (!directory) return send(res, 400, { error: '请输入保存目录的绝对路径' });
+          if (input.action === 'open-directory') {
+            if (!await desktop.openDirectory(directory, signal)) {
+              return send(res, 404, { error: '保存目录不存在，请先下载课件或选择已有目录' });
+            }
+            return send(res, 200, {});
+          }
+          if (choosingDirectory) return send(res, 409, { error: '目录选择窗口已经打开' });
+          choosingDirectory = true;
+          try {
+            return send(res, 200, { directory: await desktop.chooseDirectory(directory, signal) });
+          } finally {
+            choosingDirectory = false;
+          }
+        }
+        case 'open-latest':
+        case 'reveal-latest': {
+          const file = lastSaved && path.join(lastSaved.directory, lastSaved.name);
+          if (!file || !await desktop.openPdf(file, input.action === 'reveal-latest', signal)) {
+            return send(res, 404, { error: '找不到最近下载的 PDF，文件可能已移动或删除' });
+          }
+          return send(res, 200, {});
+        }
+        case 'focus-page':
+        case 'reload-page': {
+          const page = capture.getPage(input.pageId);
+          if (!page) return send(res, 404, { error: '课程标签页已关闭，请在 Edge 中重新打开' });
+          if (input.action === 'focus-page') {
+            await browser.cdp.send('Target.activateTarget', { targetId: page.id }, undefined, 4_000);
+          } else {
+            await browser.cdp.send('Page.reload', {}, page.sessionId, 4_000);
+          }
+          return send(res, 200, {});
+        }
+        default:
+          return send(res, 400, { error: '找不到请求的操作' });
+      }
+    } catch {
+      if (!res.destroyed) send(res, 500, { error: '操作未完成，请检查 Edge 窗口或保存路径后重试' });
+    }
+  }
+
   const server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Content-Security-Policy',
-      "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+      "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; "
       + "base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
     if (req.headers.host !== address?.host) return send(res, 403, { error: '访问被拒绝' });
 
     const route = req.url;
     if (req.method === 'GET' && assets.has(route)) {
       const { body, type } = assets.get(route);
-      res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
+      res.writeHead(200, { 'Content-Type': type });
       return res.end(body);
     }
     if (req.headers['x-courseware-key'] !== key
@@ -128,6 +185,8 @@ async function startApplication({
         })),
         activePageId: capture.activePage()?.id ?? null,
         defaultDirectory: saveDirectory,
+        version,
+        lastSaved,
         batch,
       });
     }
@@ -136,7 +195,7 @@ async function startApplication({
       res.once('finish', () => { void close(); });
       return send(res, 200, { closing: true });
     }
-    if (req.method !== 'POST' || route !== '/api/download') {
+    if (req.method !== 'POST' || !['/api/download', '/api/action'].includes(route)) {
       return send(res, 404, { error: '找不到请求的操作' });
     }
 
@@ -145,9 +204,10 @@ async function startApplication({
       if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] ?? '')) throw new Error();
       input = await readInput(req);
     } catch {
-      if (!res.destroyed) send(res, 400, { error: '下载请求格式无效' });
+      if (!res.destroyed) send(res, 400, { error: '请求格式无效' });
       return;
     }
+    if (route === '/api/action') return handleAction(input, res);
     if (closing || batch?.busy) return send(res, 409, { error: '已有下载正在进行' });
     const page = capture.getPage(input?.pageId);
     const directory = destination(input?.directory, saveDirectory);

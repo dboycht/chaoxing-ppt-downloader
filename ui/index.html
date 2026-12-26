@@ -11,7 +11,10 @@
   <main>
     <header>
       <h1>学习通课件下载</h1>
-      <button id="quit" class="secondary" type="button">退出</button>
+      <div class="actions">
+        <button id="about" class="secondary" type="button" aria-haspopup="dialog">关于</button>
+        <button id="quit" class="secondary" type="button">退出</button>
+      </div>
     </header>
     <form id="download-form">
       <div class="field">
@@ -19,6 +22,10 @@
         <select id="page">
           <option value="">跟随当前页</option>
         </select>
+        <div class="actions">
+          <button class="secondary" type="button" data-action="focus-page" disabled>切回课程页</button>
+          <button class="secondary" type="button" data-action="reload-page" disabled>刷新课程页</button>
+        </div>
       </div>
       <section class="courseware" aria-labelledby="items-heading">
         <div class="courseware-header">
@@ -31,7 +38,14 @@
       <p class="hint">若课件随滚动加载，请在课程页滚动经过课件位置。</p>
       <div class="field destination">
         <label for="directory">保存目录</label>
-        <input id="directory" type="text" required autocomplete="off" spellcheck="false" placeholder="输入保存目录路径">
+        <div class="directory-entry">
+          <input id="directory" type="text" required autocomplete="off" spellcheck="false" placeholder="输入保存目录路径">
+          <button class="secondary" type="button" data-action="choose-directory" disabled>选择目录…</button>
+        </div>
+        <div class="actions">
+          <button class="secondary" type="button" data-action="open-directory" disabled>打开保存目录</button>
+          <button class="secondary" type="button" data-action="copy-directory" disabled>复制路径</button>
+        </div>
       </div>
       <button id="download" class="primary" type="submit" disabled>一键下载 PDF</button>
     </form>
@@ -40,6 +54,31 @@
       <p id="status" role="status">正在连接下载工具…</p>
       <ul id="download-errors" hidden></ul>
     </div>
+    <section id="recent" class="recent" aria-labelledby="recent-heading" hidden>
+      <h2 id="recent-heading">最近下载</h2>
+      <p id="recent-name"></p>
+      <div class="actions">
+        <button class="secondary" type="button" data-action="open-latest" disabled>打开 PDF</button>
+        <button class="secondary" type="button" data-action="reveal-latest" disabled>在 Finder 中显示</button>
+      </div>
+    </section>
   </main>
+  <dialog id="about-dialog" aria-labelledby="about-heading">
+    <div class="about-heading">
+      <img src="/icon.png" alt="" width="52" height="52">
+      <div>
+        <h2 id="about-heading">学习通课件下载</h2>
+        <p id="about-version">macOS 轻量版</p>
+      </div>
+    </div>
+    <p>用本机的 Microsoft Edge 打开课程页面，批量保存已加载的 PPT 课件为 PDF。</p>
+    <nav class="about-links" aria-label="项目链接">
+      <a href="https://github.com/dboycht/chaoxing-ppt-downloader" target="_blank" rel="noopener noreferrer">项目主页</a>
+      <a href="https://github.com/dboycht/chaoxing-ppt-downloader/releases" target="_blank" rel="noopener noreferrer">版本下载</a>
+      <a href="https://github.com/dboycht/chaoxing-ppt-downloader/issues" target="_blank" rel="noopener noreferrer">问题反馈</a>
+      <a href="https://github.com/dboycht/chaoxing-ppt-downloader/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT 许可</a>
+    </nav>
+    <button id="about-close" class="secondary" type="button" autofocus>关闭</button>
+  </dialog>
 </body>
 </html>
