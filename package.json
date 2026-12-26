@@ -1,0 +1,14 @@
+{
+  "name": "chaoxing-ppt-downloader",
+  "version": "1.0.1",
+  "license": "MIT",
+  "main": "main.cjs",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}

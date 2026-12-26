@@ -1,0 +1,21 @@
+:root {
+  font: 14px system-ui, sans-serif;
+  color: #172c26;
+  background: #f4f7f3;
+}
+body { margin: 0; }
+header { padding: 18px 24px; }
+.controls, .status { display: flex; gap: 12px; align-items: center; }
+.status { margin-top: 12px; color: #455751; }
+#count { font-weight: 650; }
+button {
+  color: inherit;
+  font: inherit;
+  border: 1px solid #c5d1c9;
+  border-radius: 8px;
+  background: #fff;
+  padding: 9px 14px;
+  cursor: pointer;
+}
+#download { margin-left: auto; background: #165a46; color: #fff; border-color: transparent; }
+#download:disabled { opacity: .55; cursor: default; }
