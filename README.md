@@ -1,30 +1,62 @@
-# 学习通课件下载
+<p align="center">
+  <img src="assets/panel-icon.png" width="80" height="80" alt="叠放的课件卡片和下载箭头">
+</p>
 
-<img src="assets/panel-icon.png" alt="学习通课件下载图标" width="80" height="80">
+<h1 align="center">学习通课件下载</h1>
 
-面向 macOS 和 Windows 的轻量工具。用本机浏览器登录学习通，自动识别当前课程标签页已加载的 PPT 课件，一键批量保存为 PDF。请只下载你有权保存的课件。
+<p align="center">打开学习通章节，一键把已加载的 PPT 课件保存为 PDF。</p>
 
-## 下载与启动
+<p align="center">
+  <a href="https://github.com/dboycht/chaoxing-ppt-downloader/releases/latest"><strong>下载最新版</strong></a>
+  · <a href="#快速开始">快速开始</a>
+  · <a href="#常见问题">常见问题</a>
+  · <a href="https://github.com/dboycht/chaoxing-ppt-downloader/issues">问题反馈</a>
+</p>
 
-在 [GitHub Releases](https://github.com/dboycht/chaoxing-ppt-downloader/releases/latest) 选择对应系统的 ZIP。两端均需要本机安装 Node.js 22 或更新版本，并使用本机已安装的浏览器。
+## 它能做什么
 
-| 平台 | 附件 | 解压后启动 |
+- **整页下载**。打开课程章节后，下载面板自动列出当前标签页及嵌入框架里已加载的 PPT，一次保存为 PDF。
+- **文件可核对**。下载前可以查看课件清单和保存目录。工具会合并重复识别的课件，同名文件追加序号，下载结束后显示成功和失败数量。
+- **轻量启动**。使用系统已安装的浏览器和 Node.js，ZIP 无需捆绑浏览器，也无需运行 `npm install`。
+
+## 下载
+
+两个平台均需 **Node.js 22 或更新版本**。选择对应系统的 ZIP，解压到一个文件夹。
+
+| 平台 | 正式版 `1.0.1` | 浏览器与启动方式 |
 | --- | --- | --- |
-| macOS | `*-macos-lite.zip` | 将 Microsoft Edge 安装到「应用程序」，在解压目录运行 `node main.cjs`。装有 Homebrew Bash 时可双击 `Start.command`。 |
-| Windows x64 | `*-windows-lite-x64.zip` | 双击 `start.bat`。工具优先使用 Microsoft Edge，找不到时尝试 Google Chrome。 |
+| macOS | [下载 ZIP · 17.5 KiB](https://github.com/dboycht/chaoxing-ppt-downloader/releases/download/1.0.1/chaoxing-ppt-downloader-1.0.1-macos-lite.zip) | 将 Microsoft Edge 安装到「应用程序」，在解压目录运行 `node main.cjs`。本机有 `/opt/homebrew/bin/bash` 时也可双击 `Start.command`。 |
+| Windows x64 | [下载 ZIP · 22.0 KiB](https://github.com/dboycht/chaoxing-ppt-downloader/releases/download/1.0.1/chaoxing-ppt-downloader-1.0.1-windows-lite-x64.zip) | 双击 `start.bat`。优先启动 Microsoft Edge，找不到时尝试 Google Chrome。 |
 
-## 使用
+## 快速开始
 
-1. 在弹出的浏览器窗口登录学习通并打开课程章节。
-2. 等下载面板显示课件数量。若课件随滚动加载，先滚动经过课件位置。
-3. 确认保存目录后，点击「一键下载 PDF」。同名文件会追加序号，面板会显示下载结果。
+1. **登录并打开章节。** 启动后会打开浏览器和下载面板两个窗口。请在弹出的浏览器里登录自己的学习通账号，进入目标章节。
+2. **核对课件清单。** 面板会随页面加载更新数量。有多个课程标签页时，可在面板里选择要下载的一页。
+3. **保存 PDF。** 确认目录后点击「一键下载 PDF」。默认保存到「下载」文件夹下的「学习通课件」。
 
-macOS 1.0.2 面板支持切回和刷新课程页、选择或打开保存目录、复制路径，以及打开或定位最近下载的 PDF。
+macOS 1.0.2 开发版还提供课程页切换与刷新、保存目录选择和 Finder 定位等操作。
 
-工具从课程页和嵌入框架已加载的课件响应中获取 PDF 地址，按课件去重后批量下载。
+请仅保存你有权下载的课件。
 
-## 源码与打包
+## 常见问题
 
-macOS 版可在源码目录运行 `pnpm start`，使用 `pnpm test` 跑单元测试。执行 `bash scripts/package-macos.sh` 可在 `out/` 生成 macOS ZIP。Windows 版的运行说明随 Windows ZIP 提供。
+**课程里有 PPT，面板为什么显示 0 份？**<br>
+先确认章节打开在工具弹出的浏览器窗口里，再滚动经过课件所在的位置。部分课件会等滚动到该处时才加载，收到课件响应后面板才会更新。
 
-项目采用 [MIT 许可](LICENSE)。
+**保存得到什么格式？**<br>
+工具保存的是学习通为该课件提供的 **PDF 预览文件**。文件名来自课件名称，下载清单只收录识别到的 PPT 类课件。
+
+**会用到我平时的浏览器登录状态吗？**<br>
+工具使用独立的临时浏览器配置。每次启动时请在新窗口手动登录。正常退出后会清理本次配置。
+
+## 开发与反馈
+
+macOS 源码可在仓库目录中运行。Windows 的启动方式和运行依赖详见发布包内的说明。
+
+```sh
+pnpm start
+pnpm test
+bash scripts/package-macos.sh
+```
+
+打包结果位于 `out/`。报告问题时，请附上系统、浏览器版本、工具版本以及可复现的操作步骤。发布记录见 [Releases](https://github.com/dboycht/chaoxing-ppt-downloader/releases)，项目采用 [MIT 许可](LICENSE)。
