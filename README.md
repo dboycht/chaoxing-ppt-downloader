@@ -1,26 +1,28 @@
-# 学习通课件下载 · macOS 轻量版
+# 学习通课件下载
 
 <img src="assets/icon.png" alt="学习通课件下载图标" width="112" height="112">
 
-用本机的 Microsoft Edge 登录学习通，自动识别当前课程标签页中已加载的 PPT 课件，一键保存为 PDF。请只下载你有权保存的课件。
+面向 macOS 和 Windows 的轻量工具。用本机浏览器登录学习通，自动识别当前课程标签页已加载的 PPT 课件，一键批量保存为 PDF。请只下载你有权保存的课件。
 
-## 启动
+## 下载与启动
 
-需要 macOS、「应用程序」中的 Microsoft Edge 和 Node.js 22 或更新版本。
+在 [GitHub Releases](https://github.com/dboycht/chaoxing-ppt-downloader/releases/latest) 选择对应系统的 ZIP。两端均需要本机安装 Node.js 22 或更新版本，并使用本机已安装的浏览器。
 
-解压后在目录中运行 `node main.cjs`。本机装有 Homebrew Bash 时，也可双击 `Start.command`。从源码运行可用 `pnpm start`，无需安装 npm 依赖。
+| 平台 | 附件 | 解压后启动 |
+| --- | --- | --- |
+| macOS | `*-macos-lite.zip` | 将 Microsoft Edge 安装到「应用程序」，在解压目录运行 `node main.cjs`。装有 Homebrew Bash 时可双击 `Start.command`。 |
+| Windows x64 | `*-windows-lite-x64.zip` | 双击 `start.bat`。工具优先使用 Microsoft Edge，找不到时尝试 Google Chrome。 |
 
 ## 使用
 
-1. 在新弹出的 Edge 窗口登录学习通，打开课程章节。
-2. 下载面板自动显示当前课程标签页已识别的课件。若课件随滚动加载，请滚动经过课件位置。开了多个章节时，可以在面板里指定标签页。
-3. 点击「一键下载 PDF」。默认保存到「下载/学习通课件」，可以在面板中改成其他绝对路径。同名文件会追加序号，失败原因会留在面板里。
-4. 关闭下载面板或点「退出」，工具会关闭本次 Edge 实例并清理其临时浏览器配置。每次启动需在独立窗口重新登录。
+1. 在弹出的浏览器窗口登录学习通并打开课程章节。
+2. 等下载面板显示课件数量。若课件随滚动加载，先滚动经过课件位置。
+3. 确认保存目录后，点击「一键下载 PDF」。同名文件会追加序号，面板会显示下载结果。
 
-作品的 PDF 版来自页面自身加载的课件响应。工具在该 Edge 实例内监听带 `flag=normal` 的响应，读取 PPT 文件名和 PDF 地址，并跟踪课程标签页和 iframe。尚未加载的课件会在浏览器收到响应后出现在清单上。
+工具从课程页和嵌入框架已加载的课件响应中获取 PDF 地址，按课件去重后批量下载。
 
-## 开发与打包
+## 源码与打包
 
-`pnpm test` 运行单元测试。执行 `bash scripts/package-macos.sh` 将轻量 ZIP 写到 `out/`。ZIP 中包含启动器、源文件和文档，运行使用本机 Edge 与 Node.js。
+macOS 版可在源码目录运行 `pnpm start`，使用 `pnpm test` 跑单元测试。执行 `bash scripts/package-macos.sh` 可在 `out/` 生成 macOS ZIP。Windows 版的运行说明随 Windows ZIP 提供。
 
-多端协同先同步私有协作仓，再核对产品仓提交和 tag。macOS 主开发端维护 `package.json` 的版本，按用户批准的顺序处理 tag 和 Release。验收记录包含源码提交、实测结果和附件位置。
+项目采用 [MIT 许可](LICENSE)。
