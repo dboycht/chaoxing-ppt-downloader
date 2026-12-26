@@ -1,6 +1,6 @@
 {
   "name": "chaoxing-ppt-downloader",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "license": "MIT",
   "main": "main.cjs",
   "packageManager": "pnpm@12.21.0",
