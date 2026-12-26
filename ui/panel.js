@@ -17,6 +17,7 @@ const recent = document.querySelector('#recent');
 const recentName = document.querySelector('#recent-name');
 const about = document.querySelector('#about-dialog');
 const aboutVersion = document.querySelector('#about-version');
+const revealButton = document.querySelector('#reveal-latest');
 
 let latest;
 let selectedPageId = '';
@@ -110,7 +111,11 @@ function render() {
   for (const button of actions) button.disabled = disabled || !available[button.dataset.action];
   recent.hidden = !latest?.lastSaved;
   setText(recentName, latest?.lastSaved?.name ?? '');
-  setText(aboutVersion, latest?.version ? 'macOS 轻量版 ' + latest.version : 'macOS 轻量版');
+  const isWindows = latest?.platform === 'win32';
+  setText(aboutVersion, latest?.version
+    ? (isWindows ? 'Windows 轻量版 ' : 'macOS 轻量版 ') + latest.version
+    : (isWindows ? 'Windows 轻量版' : 'macOS 轻量版'));
+  if (revealButton) setText(revealButton, isWindows ? '在资源管理器中显示' : '在 Finder 中显示');
   progress.hidden = !batch?.busy;
   if (batch?.busy) {
     progress.max = Math.max(batch.total, 1);
@@ -170,15 +175,19 @@ directory.addEventListener('input', () => {
   render();
 });
 
-const actionMessages = {
-  'focus-page': '已切回课程页。',
-  'reload-page': '已请求刷新课程页，正在重新识别课件。',
-  'choose-directory': '已更新保存目录。',
-  'open-directory': '已在 Finder 中打开保存目录。',
-  'copy-directory': '已复制保存路径。',
-  'open-latest': '已打开最近下载的 PDF。',
-  'reveal-latest': '已在 Finder 中显示最近下载的 PDF。',
-};
+function messageForAction(action) {
+  const isWindows = latest?.platform === 'win32';
+  const actionMessages = {
+    'focus-page': '已切回课程页。',
+    'reload-page': '已请求刷新课程页，正在重新识别课件。',
+    'choose-directory': '已更新保存目录。',
+    'open-directory': isWindows ? '已在资源管理器中打开保存目录。' : '已在 Finder 中打开保存目录。',
+    'copy-directory': '已复制保存路径。',
+    'open-latest': '已打开最近下载的 PDF。',
+    'reveal-latest': isWindows ? '已在资源管理器中显示最近下载的 PDF。' : '已在 Finder 中显示最近下载的 PDF。',
+  };
+  return actionMessages[action] ?? '';
+}
 
 for (const button of actions) {
   button.addEventListener('click', async () => {
@@ -204,7 +213,7 @@ for (const button of actions) {
           directory.value = result.directory;
         }
       }
-      actionMessage = actionMessages[action];
+      actionMessage = messageForAction(action);
     } catch (error) {
       actionError = action === 'copy-directory' ? '无法访问剪贴板，请手动复制路径。' : error.message;
     } finally {

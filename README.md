@@ -34,7 +34,7 @@
 2. **核对课件清单。** 面板会随页面加载更新数量。有多个课程标签页时，可在面板里选择要下载的一页。
 3. **保存 PDF。** 确认目录后点击「一键下载 PDF」。默认保存到「下载」文件夹下的「学习通课件」。
 
-macOS 1.0.2 开发版还提供课程页切换与刷新、保存目录选择和 Finder 定位等操作。
+`1.0.2` 起还提供课程标签页切换与刷新、「关于」、保存目录选择、打开/复制目录以及打开或定位最近 PDF 等操作（macOS 使用 Finder，Windows 使用资源管理器）。
 
 请仅保存你有权下载的课件。
 
@@ -51,12 +51,13 @@ macOS 1.0.2 开发版还提供课程页切换与刷新、保存目录选择和 F
 
 ## 开发与反馈
 
-macOS 源码可在仓库目录中运行。Windows 的启动方式和运行依赖详见发布包内的说明。
+源码解压后可直接运行：macOS 运行 `node main.cjs`（或 `Start.command`），Windows 双击 `start.bat`。运行时依赖仅为 Node.js 22+ 与系统已安装的 Edge（Windows 备用 Chrome），无需安装 npm 依赖。
 
 ```sh
 pnpm start
 pnpm test
 bash scripts/package-macos.sh
+node scripts/package-windows.cjs
 ```
 
 打包结果位于 `out/`。报告问题时，请附上系统、浏览器版本、工具版本以及可复现的操作步骤。发布记录见 [Releases](https://github.com/dboycht/chaoxing-ppt-downloader/releases)，项目采用 [MIT 许可](LICENSE)。

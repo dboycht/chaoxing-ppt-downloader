@@ -9,7 +9,7 @@ const { launchBrowser } = require('./browser/launch.cjs');
 const { attachCapture } = require('./browser/capture.cjs');
 const { saveCourseware } = require('./browser/download.cjs');
 const { version } = require('./package.json');
-const desktopActions = require('./macos/desktop.cjs');
+const desktopActions = require(process.platform === 'win32' ? './windows/desktop.cjs' : './macos/desktop.cjs');
 
 const loginUrl = 'https://passport2.chaoxing.com/login';
 const defaultDirectory = path.join(os.homedir(), 'Downloads', '学习通课件');
@@ -186,6 +186,7 @@ async function startApplication({
         activePageId: capture.activePage()?.id ?? null,
         defaultDirectory: saveDirectory,
         version,
+        platform: process.platform,
         lastSaved,
         batch,
       });
@@ -291,7 +292,10 @@ async function startApplication({
 }
 
 if (require.main === module) {
-  startApplication().then(async app => {
+  const browserArgs = process.argv.slice(2)
+    .filter(arg => arg.startsWith('--browser-arg='))
+    .map(arg => arg.slice('--browser-arg='.length));
+  startApplication(browserArgs.length ? { browserArgs } : {}).then(async app => {
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, app.close);
     console.log('Edge 和下载面板已打开。关闭下载面板即可退出。');
     await app.done;
